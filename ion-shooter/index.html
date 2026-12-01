@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ion Shooter</title>
+<style>
+  :root{
+    --glass:rgba(255,255,255,0.08); --glass-hi:rgba(255,255,255,0.22);
+    --edge:rgba(160,255,215,0.28); --text:#eafff6; --muted:#9fd8c2;
+    --cat:#ff9a3c; --an:#3fd4ff;
+  }
+  *{box-sizing:border-box}
+  html{min-height:100%; background:radial-gradient(ellipse at 50% -10%, #138a66 0%, #064a37 35%, #03251c 80%) #03251c}
+  body{margin:0; font-family:Verdana, Tahoma, "Segoe UI", sans-serif; color:var(--text);
+    display:flex; flex-direction:column; align-items:center; padding:8px 14px 10px; gap:8px; user-select:none}
+  .glass{background:linear-gradient(180deg,var(--glass-hi) 0%,var(--glass) 45%,rgba(255,255,255,0.04) 100%);
+    border:1px solid var(--edge); border-radius:16px; box-shadow:0 6px 20px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.35)}
+  header{width:100%; max-width:1180px; display:flex; align-items:center; justify-content:space-between}
+  h1{font-size:22px; margin:0; text-shadow:0 1px 6px rgba(0,0,0,0.5)}
+  .levels{display:flex; gap:6px; align-items:center; font-size:15px; color:var(--muted)}
+  .levels button{font:inherit; font-size:15px; color:var(--text); cursor:pointer; padding:6px 12px; border-radius:20px;
+    border:1px solid var(--edge); background:linear-gradient(180deg,rgba(255,255,255,0.25),rgba(255,255,255,0.05))}
+  .levels button.on{background:linear-gradient(180deg,#7ff0bd,#169a63); color:#022117; font-weight:bold}
+  main{display:flex; gap:14px; align-items:stretch; justify-content:center; width:100%; max-width:1200px}
+  .side{width:230px; flex-shrink:0; padding:14px; display:flex; flex-direction:column; gap:12px; font-size:16px}
+  .side h2{font-size:15px; margin:0 0 4px; color:var(--muted); font-weight:normal; text-transform:uppercase; letter-spacing:1px}
+  .stat{font-size:26px; font-weight:bold}
+  #log{display:flex; flex-direction:column; gap:6px}
+  #log .f{font-weight:bold; font-size:19px}
+  #log .n{color:var(--muted); font-size:14px}
+  #log div.item{padding-bottom:5px; border-bottom:1px solid rgba(255,255,255,0.1)}
+  .keys{font-size:16px; color:var(--muted); line-height:1.8}
+  .helpLink{color:#9dffd1; font-size:16px}
+  .modalBack{position:fixed; inset:0; background:rgba(0,10,6,0.6); display:none; align-items:center; justify-content:center; z-index:10}
+  .modalBack.show{display:flex}
+  .modal{width:420px; max-width:90vw; padding:20px 24px; background:linear-gradient(180deg,#1b6d52,#0a3a2b); font-size:17px; line-height:1.5}
+  .modal h2{margin:0 0 8px; font-size:20px}
+  .modal p{margin:0 0 12px}
+  .modal button{margin-top:14px; font:inherit; font-size:16px; cursor:pointer; color:#022117; font-weight:bold; padding:6px 18px; border-radius:20px; border:1px solid #c9ffe6; background:linear-gradient(180deg,#9dffd1,#1fae70)}
+  .keys b{color:var(--text)}
+  #boardWrap{position:relative; padding:6px}
+  #board{display:block; border-radius:10px; background:rgba(0,0,0,0.28); box-shadow:inset 0 2px 10px rgba(0,0,0,0.5); cursor:crosshair; touch-action:none}
+  .pop{position:absolute; pointer-events:none; font-weight:bold; font-size:24px; white-space:nowrap; color:#fff;
+    text-shadow:0 0 8px #0b5, 0 2px 4px #000; transform:translate(-50%,-50%); animation:rise 1.3s ease-out forwards; z-index:3}
+  .pop small{display:block; font-size:14px; text-align:center; font-weight:normal; color:#ffe27a}
+  @keyframes rise{0%{opacity:0; margin-top:10px}15%{opacity:1}75%{opacity:1}100%{opacity:0; margin-top:-50px}}
+  #overlay{position:absolute; inset:6px; border-radius:10px; display:flex; flex-direction:column; gap:10px; align-items:center;
+    justify-content:center; text-align:center; background:rgba(2,30,22,0.8); font-size:20px; padding:20px; cursor:pointer; z-index:4}
+  #overlay .big{font-size:28px; font-weight:bold}
+  #overlay .sm{font-size:15px; color:var(--muted)}
+  .bar{height:14px; border-radius:7px; background:rgba(0,0,0,0.3); border:1px solid var(--edge); overflow:hidden; margin-top:4px}
+  .bar i{display:block; height:100%; width:100%; background:linear-gradient(90deg,#ffe9a0,#d99a1c)}
+  .dots{display:flex; gap:6px; margin-top:4px}
+  .dots i{width:14px; height:14px; border-radius:50%; border:1px solid var(--edge); background:rgba(0,0,0,0.25)}
+  .dots i.on{background:linear-gradient(180deg,#ffe9a0,#d99a1c); border-color:#ffe9a0}
+</style>
+</head>
+<body>
+<header>
+  <h1>Ion Shooter</h1>
+  <div class="levels" id="levels">Level:
+    <button data-l="1">1</button><button data-l="2">2</button><button data-l="3">3</button><button data-l="4">4</button>
+  </div>
+</header>
+
+<main>
+  <div class="side glass">
+    <div><h2>Score</h2><div class="stat" id="score">0</div></div>
+    <div><h2>Formula units</h2><div class="stat" id="units">0</div></div>
+    <div><h2>Recent compounds</h2><div id="log"></div></div>
+  </div>
+
+  <div class="glass" id="boardWrap">
+    <canvas id="board"></canvas>
+    <div id="overlay"></div>
+  </div>
+
+  <div class="side glass">
+    <div><h2>New row in</h2><div class="bar"><i id="rowBar"></i></div><div class="dots" id="dots" title="or this many missed shots"></div></div>
+    <div><a href="#" id="helpLink" class="helpLink">How to play</a></div>
+  </div>
+</main>
+
+<div id="help" class="modalBack">
+  <div class="modal glass">
+    <h2>How to play</h2>
+    <p>Your shot clears a group when it connects ions of one cation and one anion that add up to zero charge. Anything left hanging falls.</p>
+    <div class="keys">
+      <b>Mouse</b> aim, <b>click</b> fire<br><b>← →</b> aim<br><b>Space</b> / <b>↑</b> fire<br><b>S</b> or click next: swap<br><b>P</b> pause<br><b>1–4</b> level
+    </div>
+    <button id="helpClose">Close</button>
+  </div>
+</div>
+
+<script>
+// ---------- ion data (charges written sign first) ----------
+const IONS = {
+  Li:  {lab:[["Li"]], q:1, name:"lithium"},
+  Na:  {lab:[["Na"]], q:1, name:"sodium"},
+  K:   {lab:[["K"]],  q:1, name:"potassium"},
+  NH4: {lab:[["NH"],["4","sub"]], q:1, name:"ammonium", poly:true},
+  Mg:  {lab:[["Mg"]], q:2, name:"magnesium"},
+  Ca:  {lab:[["Ca"]], q:2, name:"calcium"},
+  Ba:  {lab:[["Ba"]], q:2, name:"barium"},
+  Al:  {lab:[["Al"]], q:3, name:"aluminum"},
+  Fe3: {lab:[["Fe"]], q:3, name:"iron(III)"},
+  F:   {lab:[["F"]],  q:-1, name:"fluoride"},
+  Cl:  {lab:[["Cl"]], q:-1, name:"chloride"},
+  Br:  {lab:[["Br"]], q:-1, name:"bromide"},
+  O:   {lab:[["O"]],  q:-2, name:"oxide"},
+  S:   {lab:[["S"]],  q:-2, name:"sulfide"},
+  N:   {lab:[["N"]],  q:-3, name:"nitride"},
+  OH:  {lab:[["OH"]], q:-1, name:"hydroxide", poly:true},
+  NO3: {lab:[["NO"],["3","sub"]], q:-1, name:"nitrate", poly:true},
+  HCO3:{lab:[["HCO"],["3","sub"]], q:-1, name:"hydrogen carbonate", poly:true},
+  SO4: {lab:[["SO"],["4","sub"]], q:-2, name:"sulfate", poly:true},
+  CO3: {lab:[["CO"],["3","sub"]], q:-2, name:"carbonate", poly:true},
+  PO4: {lab:[["PO"],["4","sub"]], q:-3, name:"phosphate", poly:true},
+};
+const LEVELS = {
+  1:{cat:["Na","K","Mg","Ca"],        an:["Cl","F","O","S"]},
+  2:{cat:["Li","Mg","Ca","Al"],       an:["Cl","Br","O","N"]},
+  3:{cat:["NH4","Na","Ca","Al"],      an:["OH","NO3","SO4","PO4"]},
+  4:{cat:["K","Ba","Al","Fe3","NH4"], an:["Cl","O","N","HCO3","CO3","PO4"]},
+};
+const COLORS = {
+  1:["#ffd29a","#f08a2c"], 2:["#ffb36b","#d8621a"], 3:["#ff9467","#b23c14"],
+  "-1":["#b9f1ff","#22a9d9"], "-2":["#86dcff","#1478b8"], "-3":["#8ab6ff","#2449b0"],
+};
+const MISSES_PER_ROW = 6, ROW_MS = 20000;
+let rowElapsed = 0;
+
+// ---------- geometry ----------
+const K = 1.3; // bubble width / height
+const COLS = 12, MAXROW = 10; // a bubble in row 10 or lower ends the game
+const cv = document.getElementById('board'), ctx = cv.getContext('2d');
+const wrap = document.getElementById('boardWrap'), overlay = document.getElementById('overlay');
+let R = 26, RH, CW, CH, SX, SY;
+function sizeBoard(){
+  R = Math.max(18, Math.min(30, Math.floor((window.innerHeight - 96) / 21.1), Math.floor((window.innerWidth - 580) / (COLS*2*K))));
+  RH = R*Math.sqrt(3);
+  CW = COLS*2*R*K;
+  SX = CW/2; SY = R + (MAXROW-1)*RH + R + 2.2*R;
+  CH = SY + 1.4*R;
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = CW*dpr; cv.height = CH*dpr; cv.style.width = CW+'px'; cv.style.height = CH+'px';
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+
+// ---------- state ----------
+let grid = [], shift = 0, level = 1, state = 'ready', score = 0, units = 0, misses = 0;
+let angle = Math.PI/2, cur = null, nxt = null, shot = null, falling = [], popping = [];
+const isOff = r => ((r + shift) & 1) === 1;
+const rowLen = r => isOff(r) ? COLS-1 : COLS;
+const cellXY = (r,c) => [R*K + c*2*R*K + (isOff(r) ? R*K : 0), R + r*RH];
+function nbrs(r,c){
+  const l = [[r,c-1],[r,c+1]];
+  if(isOff(r)) l.push([r-1,c],[r-1,c+1],[r+1,c],[r+1,c+1]);
+  else l.push([r-1,c-1],[r-1,c],[r+1,c-1],[r+1,c]);
+  return l.filter(([a,b]) => a>=0 && a<grid.length && b>=0 && b<rowLen(a));
+}
+function ensureRows(){ while(grid.length < MAXROW+2) grid.push(Array(COLS).fill(null)); }
+function randFromPool(){
+  const L = LEVELS[level], list = Math.random()<0.5 ? L.cat : L.an;
+  return list[Math.floor(Math.random()*list.length)];
+}
+function fillRows(n){
+  grid = []; shift = 0; ensureRows();
+  for(let r=0;r<n;r++) for(let c=0;c<rowLen(r);c++) grid[r][c] = randFromPool();
+}
+function pushRow(){
+  grid.unshift(Array(COLS).fill(null)); shift ^= 1;
+  for(let c=0;c<rowLen(0);c++) grid[0][c] = weightedIon();
+  grid.length = MAXROW+2;
+}
+function bubbles(){ const out=[]; grid.forEach((row,r)=>row.forEach((v,c)=>{ if(v && c<rowLen(r)) out.push([r,c,v]); })); return out; }
+
+// shots and new rows: 50/50 cation/anion, shifted to 70/30 toward whichever charge is outnumbered on the board
+function weightedIon(){
+  const L = LEVELS[level];
+  let nc = 0, na = 0;
+  for(const [, , v] of bubbles()) (IONS[v].q > 0 ? nc++ : na++);
+  const pAn = nc > na ? 0.7 : na > nc ? 0.3 : 0.5;
+  const list = Math.random() < pAn ? L.an : L.cat;
+  return list[Math.floor(Math.random()*list.length)];
+}
+function pickShot(){ return weightedIon(); }
+
+// ---------- matching (same rule as Ion Drop v2) ----------
+const gcd = (a,b) => b ? gcd(b, a%b) : a;
+function findGroup(r0, c0){
+  const X = grid[r0][c0], L = LEVELS[level];
+  const partners = IONS[X].q > 0 ? L.an : L.cat;
+  const adj = new Set(nbrs(r0,c0).map(([a,b]) => grid[a][b]).filter(Boolean));
+  const order = partners.slice().sort((p,q) => (adj.has(q)?1:0) - (adj.has(p)?1:0));
+  for(const P of order){
+    const cat = IONS[X].q > 0 ? X : P, an = cat === X ? P : X;
+    const qc = IONS[cat].q, qa = -IONS[an].q, g = gcd(qc,qa);
+    const needC = qa/g, needA = qc/g;
+    const seen = new Set();
+    const rec = set => {
+      const k = set.map(p=>p.join(',')).sort().join('|'); if(seen.has(k)) return null; seen.add(k);
+      let nC=0, nA=0; for(const [r,c] of set) (grid[r][c]===cat ? nC++ : nA++);
+      if(nC===needC && nA===needA) return set;
+      const inSet = new Set(set.map(p=>p.join(',')));
+      for(const [r,c] of set) for(const [a,b] of nbrs(r,c)){
+        if(inSet.has(a+','+b)) continue;
+        const t = grid[a][b];
+        if((t===cat && nC<needC) || (t===an && nA<needA)){ const res = rec(set.concat([[a,b]])); if(res) return res; }
+      }
+      return null;
+    };
+    const found = rec([[r0,c0]]);
+    if(found) return {cells:found, c:cat, a:an, nC:needC, nA:needA};
+  }
+  return null;
+}
+function formulaHTML(g){
+  const part = (id,n) => {
+    const ion = IONS[id];
+    const h = ion.lab.map(([t,k]) => k==='sub' ? `<sub>${t}</sub>` : t).join('');
+    if(n===1) return h;
+    return (ion.poly ? `(${h})` : h) + `<sub>${n}</sub>`;
+  };
+  return part(g.c,g.nC) + part(g.a,g.nA);
+}
+function dropFloaters(){
+  const seen = new Set(), q = [];
+  for(let c=0;c<rowLen(0);c++) if(grid[0][c]){ seen.add('0,'+c); q.push([0,c]); }
+  while(q.length){ const [r,c] = q.pop(); for(const [a,b] of nbrs(r,c)) if(grid[a][b] && !seen.has(a+','+b)){ seen.add(a+','+b); q.push([a,b]); } }
+  let n = 0;
+  for(const [r,c,v] of bubbles()) if(!seen.has(r+','+c)){
+    const [x,y] = cellXY(r,c); falling.push({x,y,v,vy:-60*Math.random(),vx:(Math.random()-0.5)*80}); grid[r][c] = null; n++;
+  }
+  return n;
+}
+
+// ---------- drawing ----------
+function drawBubble(id, x, y, rad, alpha=1, glow=false){
+  const ion = IONS[id], col = COLORS[ion.q];
+  ctx.save(); ctx.globalAlpha = alpha;
+  ctx.save(); ctx.translate(x, y); ctx.scale(K, 1);
+  const g = ctx.createRadialGradient(-rad*0.35, -rad*0.4, rad*0.15, 0, 0, rad);
+  g.addColorStop(0, col[0]); g.addColorStop(1, col[1]);
+  ctx.beginPath(); ctx.arc(0, 0, rad-1, 0, Math.PI*2); ctx.fillStyle = g; ctx.fill();
+  ctx.restore();
+  ctx.beginPath(); ctx.ellipse(x, y, (rad-1)*K, rad-1, 0, 0, Math.PI*2);
+  if(glow){ ctx.shadowColor='#fff'; ctx.shadowBlur=18; ctx.lineWidth=3; ctx.strokeStyle='#fff'; ctx.stroke(); ctx.shadowBlur=0; }
+  else { ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.stroke(); }
+  ctx.beginPath(); ctx.ellipse(x-rad*0.1, y-rad*0.5, rad*0.55*K, rad*0.28, 0, 0, Math.PI*2);
+  ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fill();
+  // label
+  const qtxt = (ion.q>0?'+':'−') + Math.abs(ion.q);
+  const parts = ion.lab.map(([t,k]) => ({t, k:k||'n'})).concat([{t:qtxt, k:'sup'}]);
+  let f = rad*0.78;
+  const measure = () => parts.reduce((w,p) => { ctx.font = `bold ${p.k==='n'?f:f*0.66}px Verdana, Tahoma, sans-serif`; return w + ctx.measureText(p.t).width; }, 0);
+  while(measure() > rad*K*1.8 && f > 7) f -= 0.5;
+  let tx = x - measure()/2; const base = y + f*0.38;
+  ctx.fillStyle = '#14100c';
+  for(const p of parts){
+    const fs = p.k==='n'?f:f*0.66; ctx.font = `bold ${fs}px Verdana, Tahoma, sans-serif`;
+    ctx.fillText(p.t, tx, base + (p.k==='sub'? f*0.28 : p.k==='sup'? -f*0.42 : 0));
+    tx += ctx.measureText(p.t).width;
+  }
+  ctx.restore();
+}
+function tracePath(){
+  // aim guide: follow the path with wall bounces until it would hit something
+  let x = SX, y = SY, dx = Math.cos(angle), dy = -Math.sin(angle);
+  const pts = [[x,y]], step = R/3;
+  for(let i=0;i<600;i++){
+    x += dx*step; y += dy*step;
+    if(x < R*K){ x = R*K; dx = -dx; pts.push([x,y]); }
+    if(x > CW-R*K){ x = CW-R*K; dx = -dx; pts.push([x,y]); }
+    if(y < R || hitsBubble(x,y)) break;
+  }
+  pts.push([x,y]); return pts;
+}
+function hitsBubble(x,y){
+  for(const [r,c] of bubbles()){ const [bx,by] = cellXY(r,c); if(((bx-x)/K)**2 + (by-y)**2 < (2*R*0.85)**2) return true; }
+  return false;
+}
+function draw(){
+  ctx.clearRect(0,0,CW,CH);
+  // danger line
+  const dl = R + (MAXROW-1)*RH + R;
+  ctx.strokeStyle = 'rgba(255,120,90,0.45)'; ctx.setLineDash([8,6]); ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0,dl); ctx.lineTo(CW,dl); ctx.stroke(); ctx.setLineDash([]);
+  const pset = new Set(popping.map(p=>p.join(',')));
+  for(const [r,c,v] of bubbles()){ const [x,y] = cellXY(r,c); drawBubble(v, x, y, R, 1, pset.has(r+','+c)); }
+  for(const f of falling) drawBubble(f.v, f.x, f.y, R, 0.85);
+  if(state==='play' || state==='busy'){
+    if(state==='play' && !shot){
+      const pts = tracePath();
+      ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.setLineDash([4,8]); ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach(p=>ctx.lineTo(p[0],p[1])); ctx.stroke(); ctx.setLineDash([]);
+    }
+    // launcher
+    ctx.beginPath(); ctx.arc(SX, SY, R*1.35, Math.PI, 0); ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fill();
+    if(cur && !shot) drawBubble(cur, SX, SY, R);
+    if(shot) drawBubble(shot.v, shot.x, shot.y, R);
+    if(nxt){ drawBubble(nxt, R*K*1.4, SY+R*0.25, R*0.85); ctx.fillStyle = '#9fd8c2'; ctx.font = '13px Verdana'; ctx.textAlign='center'; ctx.fillText('next', R*K*1.4, SY-R*0.8); ctx.textAlign='left'; }
+  }
+}
+
+// ---------- shot physics ----------
+let last = 0;
+function loop(t){
+  const dt = Math.min(0.05, (t - last)/1000 || 0); last = t;
+  if(shot){
+    let dist = R*32*dt;
+    while(dist > 0 && shot){
+      const s = Math.min(dist, R/3); dist -= s;
+      shot.x += shot.dx*s; shot.y += shot.dy*s;
+      if(shot.x < R*K){ shot.x = R*K; shot.dx = -shot.dx; }
+      if(shot.x > CW-R*K){ shot.x = CW-R*K; shot.dx = -shot.dx; }
+      if(shot.y <= R || hitsBubble(shot.x, shot.y)) land();
+    }
+  }
+  if(state==='play'){
+    rowElapsed += dt*1000;
+    if(rowElapsed >= ROW_MS && !shot){
+      rowElapsed = 0; pushRow();
+      if(bubbles().some(([a]) => a >= MAXROW)) gameOver();
+    }
+  }
+  document.getElementById('rowBar').style.width = (100*Math.max(0, 1 - rowElapsed/ROW_MS)) + '%';
+  if(falling.length){
+    falling.forEach(f => { f.vy += 1400*dt; f.y += f.vy*dt; f.x += f.vx*dt; });
+    falling = falling.filter(f => f.y < CH + R);
+  }
+  draw();
+  requestAnimationFrame(loop);
+}
+function fire(){
+  if(state!=='play' || shot || !cur) return;
+  shot = {x:SX, y:SY, dx:Math.cos(angle), dy:-Math.sin(angle), v:cur};
+  cur = null;
+}
+function land(){
+  // snap to the nearest empty cell that touches the ceiling or another bubble
+  let best = null, bd = Infinity;
+  for(let r=0;r<grid.length;r++) for(let c=0;c<rowLen(r);c++){
+    if(grid[r][c]) continue;
+    if(r>0 && !nbrs(r,c).some(([a,b]) => grid[a][b])) continue;
+    const [x,y] = cellXY(r,c), d = ((x-shot.x)/K)**2 + (y-shot.y)**2;
+    if(d < bd){ bd = d; best = [r,c]; }
+  }
+  const v = shot.v; shot = null;
+  if(!best){ nextShot(); return; }
+  const [r,c] = best; grid[r][c] = v;
+  const g = findGroup(r,c);
+  if(g){
+    state = 'busy'; misses = 0; popping = g.cells;
+    units++; score += 100;
+    const cx = g.cells.reduce((s,[a,b]) => s + cellXY(a,b)[0], 0)/g.cells.length;
+    const cy = g.cells.reduce((s,[a,b]) => s + cellXY(a,b)[1], 0)/g.cells.length;
+    setTimeout(() => {
+      g.cells.forEach(([a,b]) => grid[a][b] = null); popping = [];
+      const n = dropFloaters(); score += 50*n;
+      popup(formulaHTML(g) + (n ? `<small>+${n} dropped</small>` : ''), cx, cy);
+      addLog(g); updateStats();
+      if(!bubbles().length){ score += 1000; updateStats(); popup('Board cleared! <small>+1000</small>', CW/2, CH/3); fillRows(5); }
+      state = 'play'; nextShot();
+    }, 300);
+  } else {
+    misses++;
+    if(misses >= MISSES_PER_ROW){ misses = 0; pushRow(); }
+    updateStats();
+    if(bubbles().some(([a]) => a >= MAXROW)){ gameOver(); return; }
+    nextShot();
+  }
+}
+function nextShot(){ cur = nxt || pickShot(); nxt = pickShot(); updateStats(); }
+function swap(){ if(state==='play' && !shot && cur && nxt){ [cur, nxt] = [nxt, cur]; } }
+function popup(html, x, y){
+  const p = document.createElement('div'); p.className = 'pop'; p.innerHTML = html;
+  p.style.left = (6+x)+'px'; p.style.top = (6+y)+'px'; wrap.appendChild(p); setTimeout(()=>p.remove(), 1400);
+}
+function addLog(g){
+  const log = document.getElementById('log'), d = document.createElement('div'); d.className = 'item';
+  d.innerHTML = `<div class="f">${formulaHTML(g)}</div><div class="n">${IONS[g.c].name} ${IONS[g.a].name}</div>`;
+  log.prepend(d); while(log.children.length > 5) log.lastChild.remove();
+}
+function updateStats(){
+  document.getElementById('score').textContent = score;
+  document.getElementById('units').textContent = units;
+  document.getElementById('dots').innerHTML = Array.from({length:MISSES_PER_ROW}, (_,i) => `<i class="${i < MISSES_PER_ROW-misses ? 'on':''}"></i>`).join('');
+}
+
+// ---------- flow ----------
+function showOverlay(h){ overlay.innerHTML = h; overlay.style.display = 'flex'; }
+function hideOverlay(){ overlay.style.display = 'none'; }
+function chip(id){ const q = IONS[id].q; return IONS[id].lab.map(([t,k]) => k==='sub'?`<sub>${t}</sub>`:t).join('') + `<sup>${q>0?'+':'−'}${Math.abs(q)}</sup>`; }
+function ready(){
+  state = 'ready'; shot = null; falling = []; popping = []; score = 0; units = 0; misses = 0; rowElapsed = 0; angle = Math.PI/2;
+  fillRows(5); cur = null; nxt = null; updateStats(); document.getElementById('log').innerHTML = '';
+  const L = LEVELS[level];
+  showOverlay(`<div class="big">Level ${level}</div>
+    <div style="color:var(--cat)">${L.cat.map(chip).join('&nbsp; ')}</div>
+    <div style="color:var(--an)">${L.an.map(chip).join('&nbsp; ')}</div>
+    <div class="sm">Press Enter or click to start</div>`);
+}
+function start(){ hideOverlay(); state = 'play'; nextShot(); }
+function gameOver(){
+  state = 'over';
+  showOverlay(`<div class="big">Ions reached the line</div><div>Score ${score} · ${units} formula units</div><div class="sm">Press Enter or click to play again</div>`);
+}
+function togglePause(){
+  if(state==='play' && !shot){ state = 'paused'; showOverlay('<div class="big">Paused</div><div class="sm">Press P to continue</div>'); }
+  else if(state==='paused'){ hideOverlay(); state = 'play'; }
+}
+function setLevel(l){
+  level = l;
+  document.querySelectorAll('#levels button').forEach(b => b.classList.toggle('on', +b.dataset.l===l));
+  ready();
+}
+const clampAngle = a => Math.max(Math.PI*0.05, Math.min(Math.PI*0.95, a));
+
+document.addEventListener('keydown', e => {
+  const k = e.key;
+  if(helpEl.classList.contains('show')){ if(k==='Escape'||k==='Enter'){ e.preventDefault(); closeHelp(); } return; }
+  if(['ArrowLeft','ArrowRight','ArrowUp',' '].includes(k)) e.preventDefault();
+  if(['1','2','3','4'].includes(k)){ setLevel(+k); return; }
+  if(k==='Enter'){ if(state==='ready') start(); else if(state==='over') ready(); return; }
+  if(k==='p'||k==='P'){ togglePause(); return; }
+  if(state!=='play') return;
+  if(k==='ArrowLeft') angle = clampAngle(angle + 0.04);
+  else if(k==='ArrowRight') angle = clampAngle(angle - 0.04);
+  else if(k===' '||k==='ArrowUp') fire();
+  else if(k==='s'||k==='S') swap();
+});
+function canvasPos(e){ const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; }
+cv.addEventListener('pointermove', e => {
+  if(state!=='play') return;
+  const [x,y] = canvasPos(e);
+  if(y < SY - 4) angle = clampAngle(Math.atan2(SY - y, x - SX));
+});
+cv.addEventListener('pointerdown', e => {
+  if(state!=='play') return;
+  const [x,y] = canvasPos(e);
+  if(((x - R*K*1.4)/K)**2 + (y - SY - R*0.25)**2 < (R*1.1)**2){ swap(); return; }
+  if(y < SY - 4){ angle = clampAngle(Math.atan2(SY - y, x - SX)); fire(); }
+});
+overlay.addEventListener('click', () => { if(state==='ready') start(); else if(state==='over') ready(); });
+document.querySelectorAll('#levels button').forEach(b => b.addEventListener('click', () => { setLevel(+b.dataset.l); b.blur(); }));
+window.addEventListener('resize', sizeBoard);
+let helpPaused = false;
+const helpEl = document.getElementById('help');
+function openHelp(){ if(state==='play' && !shot){ state = 'paused'; helpPaused = true; } helpEl.classList.add('show'); }
+function closeHelp(){ helpEl.classList.remove('show'); if(helpPaused){ helpPaused = false; state = 'play'; } }
+document.getElementById('helpLink').addEventListener('click', e => { e.preventDefault(); openHelp(); });
+document.getElementById('helpClose').addEventListener('click', closeHelp);
+helpEl.addEventListener('click', e => { if(e.target === helpEl) closeHelp(); });
+
+sizeBoard();
+setLevel(1);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
